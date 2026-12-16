@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FastAPI CRUD</title>
+    <link href="{{ url_for('static', path='/styles.css') }}" rel="stylesheet">
+</head>
+<body>
+    <h1>Geeks for Geeks</h1>
+    <h1>{{ message }}</h1>
+    <p>Status Redis: <strong>{{ redis_status }}</strong></p>
+    <p>Count visits: <strong>{{ visit_count }}</strong></p>
+
+    <form action="/upload/" method="post" enctype="multipart/form-data">
+        <label for="files">Choose png / jpg files:</label>
+        <input type="file" id="files" name="files" accept=".jpg,.jpeg,.png" multiple>
+        <br><br>
+        <button type="submit"> Upload </button>
+    </form>
+</body>
+</html>
