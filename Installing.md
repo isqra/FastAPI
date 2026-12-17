@@ -5,7 +5,8 @@
 - Docker Desktop
 - FastAPI
 - Redis
-    Подробнее о требуемых библиотеках в requirements.txt
+
+  Подробнее о требуемых библиотеках в requirements.txt
 
 ## Как запустить (Windows 10-11)
 1. Скачайте или склонируйте репозиторий.
