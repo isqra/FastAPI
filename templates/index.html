@@ -11,6 +11,31 @@
     <p>Status Redis: <strong>{{ redis_status }}</strong></p>
     <p>Count visits: <strong>{{ visit_count }}</strong></p>
 
+    <hr>
+
+    <section class="user-section">
+
+        <h2> Пользователь: {{ user.name }}</h2>
+
+        <h3> Предметы пользователя ({{ user.items | length}})</h3>
+
+        <ul class="item-list">
+            {% for item in user.items %}
+            <li class = "item-card">
+                <span class="item-id">#{{ item.id }}</span>
+                <div class="item-body">
+                    <strong class="item-name"> {{ item.name }} </strong>
+                    <p class="item-desc">{{ item.description or "Нет описания" }}</p>
+                </div>
+            </li>
+            {% else %}
+            <li class="item-card empty">У пользователя пока нет предметов</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <hr>
+
     <form action="/upload/" method="post" enctype="multipart/form-data">
         <label for="files">Choose png / jpg files:</label>
         <input type="file" id="files" name="files" accept=".jpg,.jpeg,.png" multiple>

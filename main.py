@@ -2,7 +2,7 @@ from typing import Annotated, List
 from sqlalchemy import Column, Integer, String, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from services.redis_stats import r, init_visits, get_visits, increment_visit
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, ConfigDict
 from fastapi import FastAPI, Request, UploadFile, File, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,8 +17,8 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
-# SQLAlchemy models
-class Item(Base):
+# SQLAlchemy model
+class ItemDB(Base):
     __tablename__ = "items"
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, index=True)
@@ -28,17 +28,17 @@ class Item(Base):
 Base.metadata.create_all(bind=engine)
 
 # Define Item model
-class ItemCreate(BaseModel):
+class Item(BaseModel):
+    id: int | None = None
     name: str
     description: str | None = None
 
-class ItemResponse(BaseModel):
-    id: int
-    name: str
-    description: str | None = None
+    model_config = ConfigDict(from_attributes = True)
 
-    class Config:
-        from_attributes = True
+# Define User model
+class User(BaseModel):
+    name: str
+    items: List[Item] = []
 
 app = FastAPI()
 
@@ -53,7 +53,7 @@ def get_db():
         db.close()
 
 @app.get("/", response_class=HTMLResponse)
-async def read_root(request: Request):
+async def read_root(request: Request, db: Session = Depends(get_db)):
     redis_status = "disconnected"
     count_visits = 0
     try:
@@ -64,7 +64,21 @@ async def read_root(request: Request):
     except Exception:
         redis_status = "disconnected"
         count_visits = 0
+    
+    db_items = db.query(ItemDB).all()
+
+    if db_items:
+        items = [Item.model_validate(item) for item in db_items]
+    else:
+        items = [
+            Item(id=1, name="Предмет 1", description="Тестовый предмет"),
+            Item(id=2, name="Предмет 2", description="Тестовый предмет"),
+            Item(id=3, name="Предмет 3", description="Тестовый предмет"),
+        ]
+
+    user = User(name="Александр", items=items)
     message = "Добро пожаловать в  FastAPI CRUD!"
+
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -72,6 +86,7 @@ async def read_root(request: Request):
             "message": message,
             "redis_status": redis_status,
             "visit_count": count_visits,
+            "user": user,
         },
     )
 
@@ -85,6 +100,7 @@ ALLOWED_MIME_TYPES = {"image/png", "image/jpeg", "image/jpg"}
 @app.post("/upload/")
 async def upload_files(files: Annotated[List[UploadFile], File(description="Загрузите PNG или JPG")]):
     results = []
+    
     for file in files:
         ext = Path(file.filename).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS or file.content_type not in ALLOWED_MIME_TYPES:
@@ -93,7 +109,8 @@ async def upload_files(files: Annotated[List[UploadFile], File(description="За
                 detail=f"Файл {file.filename} не является png или jpg"
             )
         
-        # Здесь уникальное имя, чтобы не было перезаписи 
+        # Здесь уникальное имя, чтобы не было перезаписи
+        # Unique name for correct writing
         unique_name = f"{uuid.uuid4().hex}{ext}"
         file_path = UPLOAD_DIR / unique_name
         content = await file.read()
@@ -107,34 +124,34 @@ async def upload_files(files: Annotated[List[UploadFile], File(description="За
         })
     return {"message": "Файлы успешно загружены", "files": results}
 
-# CRUD Операции
+# CRUD
 
 # CREATE
-@app.post("/items/", response_model=ItemResponse)
-def create_item(item: ItemCreate, db: Session = Depends(get_db)):
-    db_item = Item(name=item.name, description=item.description)
+@app.post("/items/", response_model=Item)
+def create_item(item: Item, db: Session = Depends(get_db)):
+    db_item = ItemDB(name=item.name, description=item.description)
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
     return db_item
 
 # READ
-@app.get("/items/", response_model=List[ItemResponse])
+@app.get("/items/", response_model=List[Item])
 def read_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    items = db.query(Item).offset(skip).limit(limit).all()
+    items = db.query(ItemDB).offset(skip).limit(limit).all()
     return items
-
-@app.get("/items/{item_id}", response_model=ItemResponse)
+ 
+@app.get("/items/{item_id}", response_model=Item)
 def read_item(item_id: int, db: Session = Depends(get_db)):
-    db_item = db.query(Item).filter(Item.id == item_id).first()
+    db_item = db.query(ItemDB).filter(ItemDB.id == item_id).first()
     if db_item is None:
         raise HTTPException(status_code=404, detail="Item not found")
     return db_item
 
 # UPDATE
-@app.put("/items/{item_id}", response_model=ItemResponse)
-def update_item(item_id: int, item: ItemCreate, db: Session = Depends(get_db)):
-    db_item = db.query(Item).filter(Item.id == item_id).first()
+@app.put("/items/{item_id}", response_model=Item)
+def update_item(item_id: int, item: Item, db: Session = Depends(get_db)):
+    db_item = db.query(ItemDB).filter(ItemDB.id == item_id).first()
     if db_item is None:
         raise HTTPException(status_code=404, detail="Item not found")
     db_item.name = item.name
@@ -146,7 +163,7 @@ def update_item(item_id: int, item: ItemCreate, db: Session = Depends(get_db)):
 # DELETE
 @app.delete("/items/{item_id}")
 def delete_item(item_id: int, db: Session = Depends(get_db)):
-    db_item = db.query(Item).filter(Item.id == item_id).first()
+    db_item = db.query(ItemDB).filter(ItemDB.id == item_id).first()
     if db_item is None:
         raise HTTPException(status_code=404, detail="Item not found")
     db.delete(db_item)
@@ -155,17 +172,25 @@ def delete_item(item_id: int, db: Session = Depends(get_db)):
 
 
 # REDIS 
-
 @app.post("/stats/visit")
 def increment_visit_route():
-    new_count = increment_visit()
-    return {"visits": new_count}
+    try:
+        new_count = increment_visit()
+        return {"visits": new_count}
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Redis unavailable: {e}")
 
 @app.get("/stats/visits")
 def get_visits_route():
-    count = get_visits()
-    return {"visits": count}
+    try:
+        count = get_visits()
+        return {"visits": count}
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Redis unavailable: {e}")
 
 @app.on_event("startup")
 def startup_event():
-    init_visits()
+    try:
+        init_visits()
+    except Exception as e:
+        print(f"[startup] Redis unavailable, continuing without it: {e}")
