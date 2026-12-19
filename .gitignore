@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local config and IDE
+.env
+.idea/
+.vscode/
+
+# Application data
+*.db
+*.sqlite3
+uploads/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

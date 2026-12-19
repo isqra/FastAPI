@@ -1,21 +1,7 @@
-# Installing (Установка и запуск)
+# Installing / Установка
 
-## Требования
-- Python
-- Docker Desktop
-- FastAPI
-- Redis
+Актуальная инструкция по установке и запуску находится в основном файле:
 
-  Подробнее о требуемых библиотеках в requirements.txt
+- [README.md → Quick start](README.md#quick-start--быстрый-старт)
 
-## Как запустить (Windows 10-11)
-1. Скачайте или склонируйте репозиторий.
-2. Скачайте и запустите Docker Desktop.
-3. Запустите через PowerShell Redis:
-    docker run -d --name redis-local -p 6379:6379 redis
-
-4. Откройте терминал и перейдите в папку 'FastAPI':
-   cd путь/до/папки/FastAPI
-   
-5. Запустите веб-приложения на локальном хосте:
-   python -m uvicorn main:app --reload
+Файл оставлен для совместимости со старыми ссылками.
